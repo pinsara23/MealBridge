@@ -5,6 +5,7 @@ import org.se.mealbridge.dto.RestaurantDTO;
 import org.se.mealbridge.entity.RestaurantEntity;
 import org.se.mealbridge.services.RestaurantService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,12 +23,14 @@ public class RestaurantController {
     }
 
     // /api/restaurants/update/{restaurantId}
+    @PreAuthorize("@access.restaurant(#restaurantId)")
     @PutMapping("/update/{restaurantId}")
     public RestaurantDTO updateDetails(@RequestBody RestaurantDTO restaurantDTO, @PathVariable Long restaurantId) {
         return restaurantService.updateRestaurentdetails(restaurantDTO, restaurantId);
     }
 
      // /api/restaurants/update/password/{restaurantId}?opass=oldpassword&npass=newpassword
+    @PreAuthorize("@access.restaurant(#restaurantId)")
     @PostMapping("/update/password/{restaurantId}")
     public boolean changePassword(@RequestParam String opass, @RequestParam String npass, @PathVariable Long restaurantId) {
         return restaurantService.changePassword(restaurantId, opass, npass);

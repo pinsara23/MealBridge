@@ -70,6 +70,11 @@ public class PasswordResetService {
         PasswordResetToken passwordResetToken = passwordResetTokenRepository.findByToken(token)
                 .orElseThrow(()-> new RuntimeException("Invalid or expired token"));
 
+        if (passwordResetToken.isExpired()) {
+            passwordResetTokenRepository.deleteByToken(token);
+            throw new RuntimeException("Invalid or expired token");
+        }
+
         String userType = passwordResetToken.getUserType();
         String email = passwordResetToken.getEmail();
 

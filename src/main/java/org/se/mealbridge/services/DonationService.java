@@ -35,8 +35,6 @@ import java.util.UUID;
 @Service
 public class DonationService {
 
-    private final String uploadDir = "/app/uploads/";
-
     @Autowired
     private DonationRepository donationRepository;
 
@@ -68,6 +66,10 @@ public class DonationService {
     public DonationsDto createDonation(DonationsDto donationsDto) {
 
         DonationEntity entity = modelMapper.map(donationsDto, DonationEntity.class);
+        entity.setId(null); // never let the client choose the id (would overwrite an existing donation)
+        entity.setPickupToken(null);
+        entity.setAssignedVolunteer(null);
+        entity.setImageUrl(null);
 
         //get restaurant details
         RestaurantEntity restaurant = restaurantRepository.findById(donationsDto.getRestaurantId())
@@ -93,7 +95,8 @@ public class DonationService {
     //find all active donations
     public List<DonationsDto> getAllAvailableDonations(){
         List<DonationEntity> donations = donationRepository.findByStatus(DonationStatus.AVAILABLE);
-        return donations.stream().map(this::convertToDto).toList();
+        // the pickup token is a secret between the claiming volunteer and the restaurant: never expose it in the public feed
+        return donations.stream().map(this::convertToDto).peek(d -> d.setPickupToken(null)).toList();
     }
 
     //find donations by restaurant id - these are not picked up currently in restaurant side
@@ -125,9 +128,11 @@ public class DonationService {
     }
 
     //logic for claim donation
+    @Transactional
     public String claimDonation(Long donationId, Long volunteerId){
 
-        DonationEntity donation =  donationRepository.findById(donationId).orElseThrow(() -> new RuntimeException("Donation not found"));
+        // row lock: two volunteers claiming at the same moment can no longer both succeed
+        DonationEntity donation =  donationRepository.findByIdForUpdate(donationId).orElseThrow(() -> new RuntimeException("Donation not found"));
 
         VolunteerEntity volunteer = volunteerRepository.findById(volunteerId).orElseThrow(() -> new RuntimeException("Volunteer not found"));
 
@@ -170,7 +175,7 @@ public class DonationService {
             return  false;
         }
 
-        if (donation.getDonor().getId() == restaurantId) {
+        if (donation.getDonor().getId().equals(restaurantId)) {
 
             donation.setStatus(DonationStatus.PICKED_UP);
             donationRepository.save(donation);
@@ -283,7 +288,7 @@ public class DonationService {
         }
 
         try {
-            Path filePath = Paths.get(uploadDir).resolve(donation.getImageUrl()).normalize();
+            Path filePath = fileStorageutil.resolve(donation.getImageUrl());
             Resource resource = new UrlResource(filePath.toUri());
 
             if (!resource.exists() || !resource.isReadable()){

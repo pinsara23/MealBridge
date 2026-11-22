@@ -26,14 +26,24 @@ public class VolunteerService {
     public VolunteerDto saveVolunteer(VolunteerDto volunteerDto) {
 
         VolunteerEntity enity = modelMapper.map(volunteerDto, VolunteerEntity.class);
-        
+        enity.setId(null); // client-supplied ids would overwrite an existing account
+        enity.setVerified(false);
+        enity.setCreditScore(0.0);
+
         enity.setPassword(passwordEncoder.encode(volunteerDto.getPassword()));
 
         VolunteerEntity savedVolunteerEntity = volunteerRepository.save(enity);
 
         webSocketService.notifyAdmin("New volunteer group registered: " + volunteerDto.getOrganizationName());
 
-        return modelMapper.map(savedVolunteerEntity, VolunteerDto.class);
+        return toDto(savedVolunteerEntity);
+    }
+
+    /** Never return the password hash. */
+    private VolunteerDto toDto(VolunteerEntity entity) {
+        VolunteerDto dto = modelMapper.map(entity, VolunteerDto.class);
+        dto.setPassword(null);
+        return dto;
     }
 
     //update volunteer details
@@ -50,7 +60,7 @@ public class VolunteerService {
 
         VolunteerEntity updatedVolunteer = volunteerRepository.save(existingVolunteer);
 
-        return modelMapper.map(updatedVolunteer, VolunteerDto.class);
+        return toDto(updatedVolunteer);
 
     }
 
@@ -58,8 +68,8 @@ public class VolunteerService {
 
         VolunteerEntity volunteer = volunteerRepository.findById(id).orElseThrow(() -> new RuntimeException("Volunteer not found"));
 
-        String hashedOldPassword = passwordEncoder.encode(oldPassword);
-        if (!(passwordEncoder.matches(oldPassword, hashedOldPassword))){
+        // compare against the STORED hash (previously it hashed the input and compared it to itself, so any old password passed)
+        if (!passwordEncoder.matches(oldPassword, volunteer.getPassword())){
             return false;
         }
 
@@ -70,6 +80,6 @@ public class VolunteerService {
 
     public VolunteerDto getVolunteer(Long id){
         VolunteerEntity en = volunteerRepository.findById(id).orElseThrow(() -> new RuntimeException("Volunteer not found"));
-        return modelMapper.map(en, VolunteerDto.class);
+        return toDto(en);
     }
 }

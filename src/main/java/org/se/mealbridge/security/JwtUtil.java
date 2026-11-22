@@ -5,9 +5,13 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
 import java.util.function.Function;
@@ -15,7 +19,20 @@ import java.util.function.Function;
 @Component
 public class JwtUtil {
 
-    private static final Key SECRET_KEY = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+    private static final Logger log = LoggerFactory.getLogger(JwtUtil.class);
+
+    private final Key SECRET_KEY;
+
+    /** Signing key comes from app.jwt.secret (>= 32 chars) so tokens survive restarts and work across instances. */
+    public JwtUtil(@Value("${app.jwt.secret:}") String secret) {
+        if (secret == null || secret.isBlank()) {
+            log.warn("app.jwt.secret / JWT_SECRET is not set: using a random key, all tokens become invalid on restart.");
+            this.SECRET_KEY = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+        } else {
+            // throws WeakKeyException when shorter than 256 bits: fail fast instead of running with a weak key
+            this.SECRET_KEY = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        }
+    }
 
     private final long DURATION = 1000 * 60 * 60 * 10 ; //10 hours
 

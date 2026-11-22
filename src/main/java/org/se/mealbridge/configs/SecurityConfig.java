@@ -1,10 +1,12 @@
 package org.se.mealbridge.configs;
 
 import org.se.mealbridge.security.JwtAuthFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -37,7 +39,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
 
         http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -46,9 +48,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/restaurants/register").permitAll()
                         .requestMatchers("/api/volunteer/register").permitAll()
-                        .requestMatchers("/api/admin/register").permitAll()
-                        .requestMatchers("/api/auth/forgot-password").permitAll()
                         .requestMatchers("/ws/**").permitAll()
+                        // every admin route (including /register) needs an ADMIN token
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         .anyRequest().authenticated()
                 )
@@ -58,11 +60,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins}") List<String> allowedOrigins) {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // Allow the browser URL (Flutter Web default port is often different, so we allow all for dev)
-        configuration.setAllowedOrigins(List.of("http://localhost:8080", "http://localhost:3000", "*"));
+        // Only the configured origins (app.cors.allowed-origins) may call the API from a browser
+        configuration.setAllowedOrigins(allowedOrigins);
 
         // Allow these methods (GET, POST, etc.)
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));

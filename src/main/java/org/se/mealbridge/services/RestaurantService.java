@@ -33,6 +33,7 @@ public class RestaurantService {
     public RestaurantDTO registerRestaurent(RestaurantDTO restaurantDTO) {
 
         RestaurantEntity restaurantEntity = modelMapper.map(restaurantDTO, RestaurantEntity.class);
+        restaurantEntity.setId(null); // client-supplied ids would overwrite an existing account
 
         restaurantEntity.setPassword(passwordEncoder.encode(restaurantDTO.getPassword()));
 

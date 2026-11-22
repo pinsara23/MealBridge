@@ -33,6 +33,6 @@ public class PasswordResetToken {
     }
 
     public boolean isExpired() {
-        return LocalDateTime.now().isAfter(this.expiryDate);
+        return this.expiryDate == null || LocalDateTime.now().isAfter(this.expiryDate);
     }
 }

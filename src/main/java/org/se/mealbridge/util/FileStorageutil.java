@@ -23,10 +23,22 @@ public class FileStorageutil {
         }
     }
 
+    /** Resolves a stored file name inside the upload directory; refuses anything that escapes it. */
+    public Path resolve(String fileName) {
+        Path root = uploadPath.toAbsolutePath().normalize();
+        Path resolved = root.resolve(fileName).normalize();
+        if (!resolved.startsWith(root)) {
+            throw new IllegalArgumentException("Invalid file name");
+        }
+        return resolved;
+    }
+
     public String saveFile(MultipartFile file){
         try{
             //random name for file name
-            String fileName = UUID.randomUUID().toString()+"_"+file.getOriginalFilename();
+            // strip any directory part ("../../x") a client may put in the file name
+            String original = file.getOriginalFilename() == null ? "file" : Paths.get(file.getOriginalFilename()).getFileName().toString();
+            String fileName = UUID.randomUUID().toString()+"_"+original;
 
             //save to  disk
             Path targetLocation = this.uploadPath.resolve(fileName);

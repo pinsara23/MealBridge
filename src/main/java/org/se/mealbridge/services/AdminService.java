@@ -41,6 +41,7 @@ public class AdminService {
     public AdminDto registerAdminMem(AdminDto adminDto) {
 
         AdminEntity adminEntity = modelMapper.map(adminDto, AdminEntity.class);
+        adminEntity.setId(null); // client-supplied ids would overwrite an existing admin
         adminEntity.setPassword(passwordEncoder.encode(adminDto.getPassword()));
 
         AdminEntity savedEntity = adminRepository.save(adminEntity);

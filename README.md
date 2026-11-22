@@ -101,7 +101,7 @@ docker compose down          # stop the stack
    ```sql
    CREATE EXTENSION IF NOT EXISTS postgis;
    ```
-2. Set the datasource and mail settings in `src/main/resources/application.properties` (or override them with environment variables).
+2. Export the variables below (at minimum `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`).
 3. Start the API:
    ```bash
    ./mvnw spring-boot:run          # macOS / Linux
@@ -115,7 +115,7 @@ docker compose down          # stop the stack
    pip install -r requirements.txt
    python MealBridgeMLModel.py
    ```
-5. Run the tests:
+5. Run the tests (needs the PostgreSQL/PostGIS database above; CI uses a service container):
    ```bash
    ./mvnw test
    ```
@@ -124,17 +124,17 @@ docker compose down          # stop the stack
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `SPRING_DATASOURCE_URL` | JDBC URL | `jdbc:postgresql://localhost:5432/MealBridge` |
-| `SPRING_DATASOURCE_USERNAME` | Database user | `postgres` |
-| `SPRING_DATASOURCE_PASSWORD` | Database password | *(set yours)* |
-| `SPRING_JPA_HIBERNATE_DDL_AUTO` | Schema strategy | `update` |
+| `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5432/MealBridge` |
+| `DB_USERNAME` / `DB_PASSWORD` | Database credentials | `postgres` / *(required)* |
+| `JWT_SECRET` | HMAC signing key, **32+ chars**. If unset a random key is used and tokens die on restart | *(required in production)* |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | SMTP credentials for password reset | *(required for reset emails)* |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | First admin, created on startup if missing (`/api/admin/**` needs an admin token) | *(unset: no admin created)* |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins | `localhost:3000, localhost:8080, pinsara23.github.io` |
 | `ML_API_URL` | Prediction service URL | `http://localhost:5000/predict` |
-| `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` | SMTP credentials for password reset | *(set yours)* |
 
-> ⚠️ Never commit database passwords, SMTP passwords, or JWT secrets. Use environment variables or a secret manager,
-> and replace every development value in `docker-compose.yaml` and `application.properties` before deploying.
+Copy `.env.example` to `.env` (git-ignored) and `docker compose` picks it up. Secrets are never stored in the repo.
+
 > For production, prefer database migrations over `ddl-auto=update`.
-
 ## 🔑 Authentication
 
 Log in at `POST /api/auth/login` and send the returned JWT with protected requests:
